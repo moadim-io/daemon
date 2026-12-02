@@ -29,7 +29,7 @@ chrono = "0.4"
 chrono-tz = "0.10"
 clap = { version = "4", features = ["derive"] }
 clap_complete = "4"
-croner = "4"
+croner = "5"
 cron-union = "1.0.2"
 dirs = "7"
 env_logger = "0.11"

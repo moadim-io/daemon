@@ -172,7 +172,8 @@ fn http_request_core_sends_bearer_token_when_configured() {
     assert_eq!(status, 200);
     let request = rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(
-        request.contains("Authorization: Bearer secret\r\n"),
+        // HTTP header names are case-insensitive; ureq sends them lowercase.
+        request.to_ascii_lowercase().contains("authorization: bearer secret\r\n"),
         "request lacked bearer token: {request:?}"
     );
     handle.join().unwrap();

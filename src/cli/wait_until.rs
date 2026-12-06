@@ -50,9 +50,14 @@ pub(crate) fn http_request_json(
     http_request_core(method, path, body, DATA_OP_TIMEOUT)
 }
 
-/// Core minimal HTTP/1.1 client: connect to the local server, send `method path` with an optional
-/// JSON `body`, and return the response status code together with its body. `timeout` bounds the
-/// connect/read/write so a hung or absent server fails fast.
+/// Loopback HTTP client: send `method path` with an optional JSON `body` to the local server and
+/// return the response status code together with its body. `timeout` bounds the whole call so a
+/// hung or absent server fails fast.
+///
+/// Uses [`ureq`] for HTTP/1.1 framing (`Content-Length`, chunked and close-delimited bodies), so a
+/// change in how the server frames a response cannot leak framing bytes into the body. Every
+/// status is returned as `Ok` (callers branch on it), and every transport failure maps to an
+/// [`std::io::Error`] so callers keep degrading gracefully ("moadim is not running").
 pub(crate) fn http_request_core(
     method: &str,
     path: &str,
@@ -66,35 +71,31 @@ pub(crate) fn http_request_core(
             format!("invalid bind address {addr_str:?}: {err}"),
         )
     })?;
-    let mut stream = std::net::TcpStream::connect_timeout(&addr, timeout)?;
-    stream.set_read_timeout(Some(timeout))?;
-    stream.set_write_timeout(Some(timeout))?;
-    let payload = body.unwrap_or_default();
-    let auth_header = crate::cli::api_token()
-        .map(|token| format!("Authorization: Bearer {token}\r\n"))
-        .unwrap_or_default();
-    let req = format!(
-        "{method} {path} HTTP/1.1\r\nHost: {addr_str}\r\n{auth_header}Content-Type: application/json\r\n\
-         Content-Length: {}\r\nConnection: close\r\n\r\n{payload}",
-        payload.len()
-    );
-    // Unlike the read below, a failed write here means the request never went out at all, so
-    // there is no partial response to salvage — propagate the error via `?` like the connect
-    // above, instead of panicking. The server can legitimately close the connection between
-    // `connect_timeout` succeeding and this write running (e.g. mid-`restart`, while the old
-    // server is being killed), and every caller already matches on this function's `Result` to
-    // degrade gracefully ("moadim is not running") rather than crash with a panic trace.
-    stream.write_all(req.as_bytes())?;
-    let mut resp = String::new();
-    // A failed read after a clean shutdown can still yield the status line we already received.
-    let _ = stream.read_to_string(&mut resp);
-    let status = parse_status_code(&resp).ok_or_else(|| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "no HTTP status line in response",
-        )
-    })?;
-    Ok((status, parse_body(&resp)))
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .http_status_as_error(false)
+        // Loopback only: never route the CLI through an HTTP(S)_PROXY from the environment.
+        .proxy(None)
+        .build()
+        .into();
+    let mut request = ureq::http::Request::builder()
+        .method(method)
+        .uri(format!("http://{addr}{path}"))
+        .header("Content-Type", "application/json");
+    if let Some(token) = crate::cli::api_token() {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+    let to_io = |err: ureq::http::Error| std::io::Error::new(std::io::ErrorKind::InvalidInput, err);
+    let response = match body {
+        Some(payload) => agent.run(request.body(payload.to_owned()).map_err(to_io)?),
+        None => agent.run(request.body(()).map_err(to_io)?),
+    }
+    .map_err(ureq::Error::into_io)?;
+    let status = response.status().as_u16();
+    // A body that fails to read after the status arrived (server closed mid-`restart`) still
+    // yields the status, like the previous raw-socket client did.
+    let text = response.into_body().read_to_string().unwrap_or_default();
+    Ok((status, text))
 }
 
 /// Extract the numeric status code from an HTTP response's status line (e.g. `HTTP/1.1 200 OK`).

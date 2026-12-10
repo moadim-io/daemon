@@ -578,3 +578,8 @@ iter_over_hash_type = "deny"
 # `suspicious_operation_groupings` above, this is a correctness lint (it catches silently dropped
 # results), not a style preference. The codebase is already clean, so `deny` locks that in.
 collection_is_never_read = "deny"
+# Reject an `impl From<T>` whose `from` can panic (`unwrap`/`expect`/`panic!`/indexing). `From`
+# promises an infallible conversion, so callers (and every `?` that converts errors through it)
+# never expect a panic there; a fallible conversion belongs in `TryFrom`, which returns the error
+# to the caller. The codebase is already clean, so `deny` locks that in.
+fallible_impl_from = "deny"

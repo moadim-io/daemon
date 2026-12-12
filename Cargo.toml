@@ -578,3 +578,8 @@ iter_over_hash_type = "deny"
 # `suspicious_operation_groupings` above, this is a correctness lint (it catches silently dropped
 # results), not a style preference. The codebase is already clean, so `deny` locks that in.
 collection_is_never_read = "deny"
+# Reject a bitwise `&`/`|` between two `bool`s (e.g. `enabled & is_due()`) where the right side has
+# no side effects — use the short-circuiting `&&`/`||` instead. The bitwise form always evaluates
+# both sides for nothing, and a lone `&` in a condition is usually a typo for `&&`. The codebase is
+# already clean, so `deny` locks that in.
+needless_bitwise_bool = "deny"

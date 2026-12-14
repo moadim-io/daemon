@@ -578,3 +578,9 @@ iter_over_hash_type = "deny"
 # `suspicious_operation_groupings` above, this is a correctness lint (it catches silently dropped
 # results), not a style preference. The codebase is already clean, so `deny` locks that in.
 collection_is_never_read = "deny"
+# Reject a trait impl whose parameter names differ from the trait's own declaration (e.g.
+# `fn from_ref(state: &AppState)` when `axum::extract::FromRef` declares `fn from_ref(input: &T)`).
+# Rustdoc, IDE hints and readers of the trait docs all use the trait's names; a renamed parameter
+# makes the impl harder to match against its contract and can suggest a different meaning. Fixed
+# the one violation this surfaced: `FromRef<AppState> for RoutineStore` (`routes/http.rs`).
+renamed_function_params = "deny"

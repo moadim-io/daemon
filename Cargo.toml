@@ -578,3 +578,7 @@ iter_over_hash_type = "deny"
 # `suspicious_operation_groupings` above, this is a correctness lint (it catches silently dropped
 # results), not a style preference. The codebase is already clean, so `deny` locks that in.
 collection_is_never_read = "deny"
+# Prefer `start.elapsed()` over `Instant::now() - start`. The method says "time since `start`"
+# directly, cannot have its operands swapped by mistake, and stays correct if the code is later
+# refactored to call `now()` elsewhere. The codebase is already clean, so `deny` locks that in.
+manual_instant_elapsed = "deny"

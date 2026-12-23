@@ -578,3 +578,9 @@ iter_over_hash_type = "deny"
 # `suspicious_operation_groupings` above, this is a correctness lint (it catches silently dropped
 # results), not a style preference. The codebase is already clean, so `deny` locks that in.
 collection_is_never_read = "deny"
+# Reject a struct literal whose shorthand fields (`Foo { b, a }`) are listed in a different order
+# than the struct definition (`struct Foo { a, b }`). Matching the declaration order lets a reader
+# check a constructor against its definition line by line, keeps diffs small when a field is added,
+# and stops one struct from being built in several different field orders across the codebase.
+# The codebase is already clean, so `deny` locks that in.
+inconsistent_struct_constructor = "deny"

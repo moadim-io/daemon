@@ -82,8 +82,8 @@ pub struct AppState {
 }
 
 impl axum::extract::FromRef<AppState> for RoutineStore {
-    fn from_ref(state: &AppState) -> Self {
-        state.routines.clone()
+    fn from_ref(input: &AppState) -> Self {
+        input.routines.clone()
     }
 }
 

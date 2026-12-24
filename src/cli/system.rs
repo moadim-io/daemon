@@ -1,6 +1,5 @@
 //! Detached-process lifecycle, pid file, config-dir seeding, and the minimal loopback HTTP client.
 
-use std::io::{Read as _, Write as _};
 use std::net::SocketAddr;
 use std::time::{Duration, SystemTime};
 

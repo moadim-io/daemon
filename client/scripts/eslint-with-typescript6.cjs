@@ -10,6 +10,10 @@ Module._resolveFilename = function resolveWithTypescript6(request, parent, isMai
     return ts6Entry;
   }
 
+  if (request.startsWith('typescript/lib/')) {
+    return require.resolve(request.replace('typescript', '@typescript/typescript6'));
+  }
+
   return originalResolveFilename.call(this, request, parent, isMain, options);
 };
 
